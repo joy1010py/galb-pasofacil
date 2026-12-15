@@ -44,7 +44,7 @@ function renderInsertDivider(insertIndex: number): string {
       class="absolute w-7 h-7 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-2xs flex items-center justify-center transition cursor-pointer">
       ${icons.plus}
     </button>
-    <div data-doc-insert-menu="${insertIndex}" class="hidden absolute top-8 z-20 flex items-center gap-1 p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl">
+    <div data-doc-insert-menu="${insertIndex}" class="hidden absolute top-8 z-20 flex flex-col sm:flex-row items-stretch sm:items-center max-w-[92vw] gap-1 p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl">
       <button type="button" data-insert-action="image" data-insert-idx="${insertIndex}"
         class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer whitespace-nowrap">
         ${icons.image} Paso con captura
@@ -117,7 +117,7 @@ function renderStepBlock(
         </div>
         ${renderCardActions(idx, false)}
       </div>
-      <div class="pl-10 space-y-1.5">
+      <div class="pl-0 sm:pl-10 space-y-1.5">
         <textarea data-doc-step-desc="${step.id}" rows="2" placeholder="Escribe una nota, advertencia o enlace útil..."
           class="w-full text-sm text-amber-900/90 dark:text-amber-100/90 bg-transparent border border-transparent focus:border-amber-400/60 focus:bg-white/60 dark:focus:bg-slate-900/40 rounded-lg px-2 py-1 -mx-2 focus:outline-none resize-y">${escapeHtml(step.description)}</textarea>
         ${
@@ -251,6 +251,19 @@ export async function renderDocumentView(
   <div class="relative max-w-[780px] mx-auto py-6 sm:py-8 px-4 sm:px-6 space-y-5">
     <!-- Top Compact Document Action Bar -->
     <div class="doc-topbar-actions flex flex-wrap items-center justify-end gap-2">
+      ${
+        outlineItemsHtml
+          ? `<div class="relative xl:hidden mr-auto sm:mr-0">
+              <button type="button" data-doc-mobile-outline-toggle class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer">
+                ${icons.list} Índice
+              </button>
+              <div data-doc-mobile-outline-menu class="hidden absolute left-0 sm:left-auto sm:right-0 top-10 z-30 w-64 max-w-[85vw] max-h-72 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 shadow-xl space-y-0.5">
+                <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Índice de la guía</div>
+                ${outlineItemsHtml}
+              </div>
+            </div>`
+          : ''
+      }
       <button type="button" data-doc-copy class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer">
         ${icons.copy} Copiar guía
       </button>
@@ -263,8 +276,8 @@ export async function renderDocumentView(
     </div>
 
     <!-- Hero Header -->
-    <section class="flex flex-col sm:flex-row items-start gap-5 pb-4">
-      <div class="w-16 h-16 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center overflow-hidden shrink-0" style="box-shadow: 0 0 0 5px rgba(${ar},${ag},${ab},0.14)">
+    <section class="flex flex-col sm:flex-row items-start gap-3.5 sm:gap-5 pb-4">
+      <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center overflow-hidden shrink-0" style="box-shadow: 0 0 0 5px rgba(${ar},${ag},${ab},0.14)">
         ${logoHtml}
       </div>
 
@@ -294,7 +307,7 @@ export async function renderDocumentView(
             <span class="w-2 h-2 rounded-full shrink-0" style="background:${accent}"></span>
             <input type="text" data-doc-field="appName" value="${escapeHtml(project.appName || '')}"
               placeholder="+ App o sitio (ej. Excel, Tienda Web)"
-              class="bg-transparent border-0 focus:outline-none text-xs font-medium w-52 placeholder:text-slate-400" />
+              class="bg-transparent border-0 focus:outline-none text-xs font-medium w-44 sm:w-56 max-w-full placeholder:text-slate-400" />
           </label>
         </div>
       </div>
@@ -351,14 +364,21 @@ export async function renderDocumentView(
 
   const outlineToggle = container.querySelector('[data-doc-outline-toggle]');
   const outlineMenu = container.querySelector('[data-doc-outline-menu]');
+  const mobileOutlineToggle = container.querySelector('[data-doc-mobile-outline-toggle]');
+  const mobileOutlineMenu = container.querySelector('[data-doc-mobile-outline-menu]');
   outlineToggle?.addEventListener('click', (e) => {
     e.stopPropagation();
     outlineMenu?.classList.toggle('hidden');
+  });
+  mobileOutlineToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    mobileOutlineMenu?.classList.toggle('hidden');
   });
   container.querySelectorAll<HTMLButtonElement>('[data-doc-jump]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.docJump;
       outlineMenu?.classList.add('hidden');
+      mobileOutlineMenu?.classList.add('hidden');
       const target = container.querySelector<HTMLElement>(`[data-doc-step="${id}"]`);
       target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });

@@ -27,6 +27,15 @@
   background: rgba(148, 163, 184, 0.55);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* Scribe-style inline chips for URLs and UI labels */
 .doc-chip {
   display: inline-flex;

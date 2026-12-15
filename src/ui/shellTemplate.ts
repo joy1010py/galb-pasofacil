@@ -28,63 +28,64 @@ export function escapeAttr(str: string): string {
 
 export function buildShellHtml(): string {
   return `
-  <div class="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+  <div class="min-h-screen flex flex-col overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
-      <div class="max-w-[1600px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 lg:py-0 lg:min-h-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3">
+        <div class="flex items-center gap-2.5 min-w-0 w-full lg:w-auto lg:flex-1">
           <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
             ${icons.logo}
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
               <span class="font-bold tracking-tight text-sm sm:text-base truncate">GALB - PasoFácil</span>
-              <span class="hidden md:inline-flex text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">100% Local</span>
+              <span class="hidden md:inline-flex text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 shrink-0">100% Local</span>
             </div>
             <input id="project-title-input" type="text"
-              class="text-xs text-slate-500 dark:text-slate-400 bg-transparent border-0 p-0 focus:outline-none focus:ring-0 w-44 sm:w-72 truncate hover:text-slate-800 dark:hover:text-slate-200"
+              class="text-xs text-slate-500 dark:text-slate-400 bg-transparent border-0 p-0 focus:outline-none focus:ring-0 w-full max-w-full sm:max-w-xs lg:max-w-sm truncate hover:text-slate-800 dark:hover:text-slate-200"
               placeholder="Título del manual..." />
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div class="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700" title="Cambiar entre Editor de anotaciones y Vista Documento estilo Scribe">
-            <button id="btn-mode-editor" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs transition cursor-pointer">
+        <div class="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full lg:w-auto overflow-x-auto no-scrollbar pb-0.5 lg:pb-0 shrink-0">
+          <div class="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 shrink-0" title="Cambiar entre Editor de anotaciones y Vista Documento estilo Scribe">
+            <button id="btn-mode-editor" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs transition cursor-pointer whitespace-nowrap">
               ${icons.pencil} <span class="hidden sm:inline">Editor</span>
             </button>
-            <button id="btn-mode-document" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">
+            <button id="btn-mode-document" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap">
               ${icons.document} <span class="hidden sm:inline">Documento</span>
             </button>
           </div>
 
-          <button id="btn-projects-modal" title="Biblioteca de manuales y respaldo" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          <button id="btn-projects-modal" title="Biblioteca de manuales y respaldo" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap">
             ${icons.folder}
             <span class="hidden md:inline">Manuales</span>
           </button>
 
-          <button id="btn-record-screen" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer">
+          <button id="btn-record-screen" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
             ${icons.monitor}
             <span class="hidden sm:inline">Grabar Pantalla</span>
           </button>
 
-          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer">
+          <label class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap">
             ${icons.video}
             <span class="hidden sm:inline">Importar Video / Foto</span>
             <input id="file-import-input" type="file" accept="video/*,image/*" multiple class="hidden" />
           </label>
 
-          <button id="btn-brand-modal" title="Marca y Portada" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition cursor-pointer">
+          <button id="btn-brand-modal" title="Marca y Portada" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition cursor-pointer shrink-0">
             ${icons.settings}
           </button>
 
-          <button id="btn-theme-toggle" title="Cambiar tema" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <button id="btn-theme-toggle" title="Cambiar tema" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0">
             <span id="theme-icon-slot">${icons.sun}</span>
           </button>
 
-          <div class="relative" id="export-menu-wrapper">
-            <button id="btn-export-pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-sm transition cursor-pointer">
+          <div class="relative shrink-0" id="export-menu-wrapper">
+            <button id="btn-export-pdf" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-rose-500 hover:bg-rose-600 text-white shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
               ${icons.download}
-              <span>Exportar PDF</span>
+              <span class="sm:hidden">PDF</span>
+              <span class="hidden sm:inline">Exportar PDF</span>
             </button>
           </div>
         </div>
@@ -127,7 +128,7 @@ export function buildShellHtml(): string {
     <!-- Main Content -->
     <main id="editor-main" class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
       <!-- Left: Steps Sidebar -->
-      <aside class="lg:col-span-4 xl:col-span-3 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden max-h-[calc(100vh-6.5rem)]">
+      <aside class="lg:col-span-4 xl:col-span-3 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden max-h-72 sm:max-h-80 lg:max-h-[calc(100vh-6.5rem)]">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
             <h2 class="text-sm font-semibold">Pasos del Manual</h2>
@@ -188,7 +189,7 @@ export function buildShellHtml(): string {
             <div class="flex flex-wrap items-center gap-3">
               <span id="editor-step-badge" class="w-8 h-8 rounded-full bg-rose-500 text-white font-bold text-sm flex items-center justify-center shrink-0">1</span>
               <input id="step-title-input" type="text"
-                class="flex-1 min-w-[200px] text-base sm:text-lg font-semibold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none py-0.5"
+                class="flex-1 min-w-[140px] sm:min-w-[200px] text-base sm:text-lg font-semibold bg-transparent border-b border-transparent focus:border-indigo-500 focus:outline-none py-0.5"
                 placeholder="Título del paso..." />
               <span id="step-source-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"></span>
             </div>
@@ -222,32 +223,32 @@ export function buildShellHtml(): string {
           <div id="canvas-card" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
               <!-- Herramientas de marcado -->
-              <div class="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl" id="tool-buttons">
-                <button data-tool="select" title="Seleccionar, mover, cambiar color o doble clic para editar texto" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+              <div class="flex flex-nowrap sm:flex-wrap items-center gap-1 overflow-x-auto no-scrollbar max-w-full bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl" id="tool-buttons">
+                <button data-tool="select" title="Seleccionar, mover, cambiar color o doble clic para editar texto" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.select} Mover
                 </button>
-                <button data-tool="pin" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="pin" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.pin} Pin + OCR
                 </button>
-                <button data-tool="hand" title="Señalar con manito de clic" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="hand" title="Señalar con manito de clic" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.hand} Manito
                 </button>
-                <button data-tool="arrow" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="arrow" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.arrow} Flecha
                 </button>
-                <button data-tool="rect" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="rect" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.rect} Recuadro
                 </button>
-                <button data-tool="text" title="Agregar cuadro de texto en la captura" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="text" title="Agregar cuadro de texto en la captura" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.text} Texto
                 </button>
-                <button data-tool="blur" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="blur" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.blur} Censurar
                 </button>
-                <button data-tool="crop" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="crop" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.crop} Recortar
                 </button>
-                <button data-tool="zoom" title="Arrastra sobre una zona para acercar" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition">
+                <button data-tool="zoom" title="Arrastra sobre una zona para acercar" class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 whitespace-nowrap">
                   ${icons.zoom} Lupa
                 </button>
               </div>
@@ -288,7 +289,7 @@ export function buildShellHtml(): string {
               </div>
             </div>
 
-            <div id="canvas-viewport" class="relative w-full h-[64vh] bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 overflow-auto p-3 flex">
+            <div id="canvas-viewport" class="relative w-full h-[46vh] sm:h-[56vh] lg:h-[64vh] bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 overflow-auto p-3 flex">
               <canvas id="step-canvas" class="m-auto block rounded-lg shadow-sm touch-none shrink-0"></canvas>
             </div>
           </div>
@@ -359,7 +360,7 @@ export function buildShellHtml(): string {
 
     <!-- Brand & PDF Settings Modal -->
     <div id="brand-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-base">Marca, Portada y PDF</h3>
           <button id="btn-close-brand" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cerrar</button>
@@ -458,7 +459,7 @@ export function buildShellHtml(): string {
 
     <!-- Text Annotation Modal -->
     <div id="text-modal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
           <h3 class="font-bold text-base">Agregar Cuadro de Texto</h3>
           <button id="btn-close-text" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 cursor-pointer">Cancelar</button>
