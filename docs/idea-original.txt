@@ -1,0 +1,60 @@
+Para que un agente de IA programe una aplicación capaz de capturar cualquier programa en Windows, cualquier app en Android y cualquier pantalla en iPhone, sin encerrarse en una pestaña del navegador y sin gastar en servidores ni APIs pagas, la arquitectura correcta es una PWA (Progressive Web App) Avanzada + Compilación Nativa (Capacitor / Tauri) apoyada en dos modos de captura universales:
+
+Modo Grabación Directa del Sistema (Windows/Mac/Escritorio): Usa la API nativa getDisplayMedia() que permite elegir "Pantalla Completa" o "Ventana de Aplicación" (capturando Excel, configuraciones de Windows, programas de escritorio, etc.).
+
+Modo Ingesta Universal de Grabación de Pantalla (Android e iPhone): Como iOS y Android bloquean que una web grabe otras apps por seguridad, la app recibe directamente el video de grabación nativa del celular (el botón de grabar pantalla que ya traen Android e iOS) o se empaqueta con Capacitor (Android APK) usando MediaProjection + burbuja flotante, procesando todo localmente en el dispositivo.
+
+Copia y pega este prompt maestro en tu agente de desarrollo (Cursor, Windsurf, Bolt, Lovable, Claude Code o Gemini):
+"Actúa como un Arquitecto de Software Senior especializado en aplicaciones multiplataforma Offline-First (Windows, Android e iOS), procesamiento multimedia en el cliente (HTML5 Canvas, Web Audio API, WebAssembly) y diseño UI/UX minimalista de alta productividad.
+
+Tu misión es construir una aplicación web progresiva (PWA) completa, robusta y lista para producción (y fácilmente empaquetable con Capacitor para Android/iOS y Tauri/Electron para Windows) llamada **"StepSnap Studio"**, diseñada para generar manuales técnicos y guías paso a paso en PDF a partir de cualquier pantalla o programa del sistema operativo, **funcionando 100 % localmente sin servidores pagos ni APIs de IA de pago**.
+
+### 1. OBJETIVO FUNCIONAL Y MULTIPLATAFORMA (WINDOWS, ANDROID, IPHONE)
+La aplicación debe resolver la limitación de las extensiones de navegador (como Scribe) permitiendo documentar cualquier programa de escritorio, configuración del sistema o aplicación móvil mediante dos flujos integrados:
+1. **Captura Directa de Pantalla Completa / Ventana (Windows/Escritorio):** Mediante `navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "monitor" }, audio: true })`, permitiendo al usuario grabar todo su escritorio o cualquier software externo mientras trabaja.
+2. **Procesador Universal de Video de Pantalla (Android, iPhone y PC):** Permite importar o arrastrar cualquier grabación de pantalla nativa (`.mp4`, `.mov`, `.webm`) realizada desde el centro de control de iPhone, Android o Windows, y también soporta la captura directa de capturas de pantalla sueltas desde galería o portapapeles (`Ctrl+V`).
+
+### 2. MOTOR INTELIGENTE SIN COSTOS DE IA (100 % LOCAL EN EL CLIENTE)
+Implementa un sistema de detección y redacción automática que corra íntegramente en el dispositivo del usuario:
+- **Detección Automática de Cambios de Pantalla (Scene Change Detection):** Analiza fotogramas mediante un `<canvas>` oculto comparando la diferencia porcentual de píxeles cada 500 ms. Cuando detecta una transición significativa (apertura de ventana, menú o cambio de app), extrae automáticamente ese fotograma clave.
+- **Captura Manual Rápida ("Spacebar / Tap Capture"):** Mientras se reproduce el video grabado (con controles de velocidad 1x, 1.5x, 2x), un botón flotante grande y la tecla `Espacio` permiten capturar fotogramas exactos al instante.
+- **OCR Local en el Punto de Clic (`Tesseract.js`):** Cuando el usuario hace clic sobre una captura para marcar un botón o elemento con un círculo rojo numerado, recorta automáticamente una región de `240x90 px` alrededor de esa coordenada `(x, y)`, ejecuta OCR local en español/inglés mediante Tesseract.js (cargado vía CDN) y autocompleta el texto del paso con plantillas inteligentes (ej. *"Haz clic en '[Texto Detectado]' para continuar"*). Si no detecta texto, coloca una instrucción editable limpia.
+- **Transcripción de Voz Gratuita (Opcional):** Integra `Web Speech API` (`SpeechRecognition`) para dictar notas rápidas en cada paso o transcribir narraciones en vivo.
+
+### 3. EDITOR VISUAL DE PASOS (ESTILO SCRIBE PROFESIONAL)
+Construye una interfaz limpia, moderna (usando Tailwind CSS vía CDN) y totalmente responsiva (adaptada tanto a pantallas táctiles de móviles como a monitores de escritorio):
+- **Tarjeta por Paso:** Cada paso extraído muestra:
+  - Número de paso correlativo (reordenable con botones Subir/Bajar o Drag & Drop).
+  - Título del paso e instrucción detallada editable.
+  - **Lienzo Interactivo (Canvas Editor) sobre la captura:**
+    - **Herramienta Círculo / Pin Numerado:** Al hacer clic en cualquier parte de la imagen, dibuja un indicador visual de alto contraste (círculo rojo con halo semitransparente y número de paso, estilo Scribe) y dispara el OCR local en esa zona.
+    - **Herramienta Flecha / Recuadro:** Permite señalar áreas o menús desplegables.
+    - **Herramienta Difuminado (Blur / Censura):** Permite arrastrar un rectángulo sobre contraseñas, correos, nombres o datos sensibles para pixelarlos/difuminarlos de forma irreversible en el canvas exportado.
+    - **Herramienta Recorte (Zoom / Crop):** Permite recortar la imagen para enfocarse solo en la ventana o sección relevante.
+- **Persistencia Offline (`IndexedDB`):** Guarda automáticamente el proyecto en curso, imágenes y textos en IndexedDB para que el usuario nunca pierda su trabajo si cierra la app o se queda sin internet.
+
+### 4. GENERADOR DE MANUAL PDF DE ALTA CALIDAD (`jsPDF`)
+Implementa un exportador a PDF profesional 100 % en el cliente con opciones de personalización antes de descargar:
+- **Configuración de Portada y Marca:** Título del manual, subtítulo/descripción, nombre del autor/técnico, fecha automática y carga de logotipo propio (guardado en `localStorage`).
+- **Maquetación Inteligente:**
+  - Portada limpia opcional o encabezado ejecutivo.
+  - Paginación automática calculando la altura exacta de cada imagen anotada y su texto para que **ninguna captura quede cortada entre dos páginas** (máximo 2 o 3 pasos por página según relación de aspecto, ajustándose tanto a capturas horizontales de PC como verticales de celular).
+  - Pie de página con numeración (`Página X de Y`) y datos de contacto del soporte.
+- **Exportación Secundaria:** Botón para exportar también como archivo único `.html` interactivo o `.md` (Markdown con imágenes embebidas en Base64).
+
+### 5. REQUISITOS TÉCNICOS DE ENTREGA
+- Entrega inicialmente una arquitectura modular limpia (o un `index.html` autocontenido de alta ingeniería con manifiesto PWA `manifest.json` y `sw.js` listos para instalar en Android, iOS y Windows).
+- Código limpio, bien comentado, sin errores de CORS en manipulación de Canvas y optimizado para memoria (liberando `ObjectURLs` y comprimiendo capturas en WebP/JPEG a calidad 0.85 para que un manual de 25 pasos pese menos de 3 MB en PDF).
+- Diseño visual profesional en modo claro/oscuro con paleta Slate/Indigo y acentos en rojo coral para los marcadores de acción.
+
+Comienza creando la estructura completa del proyecto y el código funcional completo de la aplicación, asegurándote de que todas las herramientas del editor visual (círculo con OCR, blur, flechas, detección de escenas en video y exportación PDF) funcionen sin placeholders ni funciones incompletas."
+Cómo llevar esto a cada dispositivo sin complicaciones
+Una vez que el agente te entregue el proyecto funcionando:
+
+Para Windows (App de Escritorio): Envuelve esa carpeta con Tauri o Electron (o instálala directo desde Edge/Chrome como App de Windows). Al usar getDisplayMedia(), captura cualquier ventana de programa o todo el escritorio.
+
+Para Android (APK nativa con grabación de otras apps): Si quieres que en Android aparezca una burbuja flotante sobre cualquier otra app para ir sacando capturas mientras ayudas a alguien, pídele al mismo agente en un segundo paso:
+
+"Envuelve este proyecto web usando Capacitor para Android y crea un plugin nativo en Kotlin usando MediaProjection + SYSTEM_ALERT_WINDOW (botón flotante sobre otras aplicaciones) para capturar pantallas de cualquier app de Android y enviarlas directo al editor."
+
+Para iPhone (iOS): En iOS Apple no permite burbujas flotantes sobre otras apps por políticas del sistema, pero con tu flujo "Grabar pantalla nativa de iPhone -> Abrir la app -> Extracción automática + círculos rojos -> PDF", funciona directo en Safari/PWA sin ni siquiera pasar por la revisión de la App Store.
