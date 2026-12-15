@@ -1,3 +1,4 @@
+import { isScreenCaptureSupported } from '../capture/screenRecorder';
 import { exportStepAsJpeg } from '../editor/canvasRenderer';
 import type { BrandConfig, Project, Step } from '../types';
 import {
@@ -215,6 +216,11 @@ export async function renderDocumentView(
     .filter(Boolean)
     .join('');
 
+  const canRecordScreen = isScreenCaptureSupported();
+  const docImportCls = canRecordScreen
+    ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700'
+    : 'bg-indigo-600 hover:bg-indigo-500 text-white';
+
   const stepsHtml =
     project.steps.length === 0
       ? `
@@ -226,14 +232,14 @@ export async function renderDocumentView(
         <div>
           <h2 class="text-base sm:text-lg font-bold">Tu documento está listo para empezar</h2>
           <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1">
-            Graba tu pantalla, importa capturas o haz clic en el botón <strong>+</strong> de arriba para insertar un paso, consejo o sección.
+            ${canRecordScreen ? 'Graba tu pantalla, importa capturas o haz clic en el botón <strong>+</strong> de arriba para insertar un paso, consejo o sección.' : 'Importa un video grabado desde tu celular o capturas sueltas, o pulsa <strong>+</strong> arriba para empezar.'}
           </p>
         </div>
         <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <button type="button" data-doc-empty-record class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer">
+          <button type="button" data-doc-empty-record class="${canRecordScreen ? 'inline-flex' : 'hidden'} items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer">
             ${icons.monitor} Grabar Pantalla
           </button>
-          <button type="button" data-doc-empty-import class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold cursor-pointer">
+          <button type="button" data-doc-empty-import class="inline-flex items-center gap-2 px-4 py-2 rounded-xl ${docImportCls} text-sm font-semibold cursor-pointer">
             ${icons.video} Importar Video / Foto
           </button>
         </div>

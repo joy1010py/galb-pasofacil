@@ -1,3 +1,4 @@
+import { isScreenCaptureSupported } from '../capture/screenRecorder';
 import { isSpeechRecognitionSupported } from '../voice/speechService';
 import { icons } from './icons';
 
@@ -27,8 +28,16 @@ export function escapeAttr(str: string): string {
 }
 
 export function buildShellHtml(): string {
+  const canRecordScreen = isScreenCaptureSupported();
+  const importHeaderCls = canRecordScreen
+    ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+    : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm';
+  const importEmptyCls = canRecordScreen
+    ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700'
+    : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm';
+
   return `
-  <div class="min-h-screen flex flex-col overflow-x-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+  <div class="min-h-screen flex flex-col overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
       <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 lg:py-0 lg:min-h-14 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3">
@@ -62,14 +71,14 @@ export function buildShellHtml(): string {
             <span class="hidden md:inline">Manuales</span>
           </button>
 
-          <button id="btn-record-screen" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
+          <button id="btn-record-screen" class="${canRecordScreen ? 'inline-flex' : 'hidden'} items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer shrink-0 whitespace-nowrap">
             ${icons.monitor}
             <span class="hidden sm:inline">Grabar Pantalla</span>
           </button>
 
-          <label class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap">
+          <label class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium ${importHeaderCls} transition cursor-pointer shrink-0 whitespace-nowrap">
             ${icons.video}
-            <span class="hidden sm:inline">Importar Video / Foto</span>
+            <span class="${canRecordScreen ? 'hidden sm:inline' : 'inline'}">Importar Video / Foto</span>
             <input id="file-import-input" type="file" accept="video/*,image/*" multiple class="hidden" />
           </label>
 
@@ -172,14 +181,19 @@ export function buildShellHtml(): string {
             Graba tu escritorio en Windows, importa una grabación de pantalla de iPhone o Android (<code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">.mp4 .mov .webm</code>), o pega capturas directamente con <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-mono">Ctrl+V</kbd>.
           </p>
           <div class="flex flex-wrap items-center justify-center gap-3">
-            <button id="btn-empty-record" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm cursor-pointer">
+            <button id="btn-empty-record" class="${canRecordScreen ? 'inline-flex' : 'hidden'} items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-sm cursor-pointer">
               ${icons.monitor} Grabar Pantalla (Escritorio)
             </button>
-            <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-semibold cursor-pointer">
+            <label class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl ${importEmptyCls} text-sm font-semibold cursor-pointer">
               ${icons.video} Abrir Video o Capturas
               <input id="empty-file-input" type="file" accept="video/*,image/*" multiple class="hidden" />
             </label>
           </div>
+          ${
+            canRecordScreen
+              ? ''
+              : `<p class="mt-4 text-xs text-slate-500 dark:text-slate-400 max-w-md">Tip móvil: graba tu pantalla con el grabador nativo de Android/iPhone y súbelo aquí para extraer los pasos automáticamente.</p>`
+          }
         </div>
 
         <!-- Step Editor Card -->

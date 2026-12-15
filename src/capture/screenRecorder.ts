@@ -13,6 +13,13 @@ interface DocumentPictureInPictureApi {
   requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
 }
 
+export function isScreenCaptureSupported(): boolean {
+  return (
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getDisplayMedia)
+  );
+}
+
 const SENSITIVITY_THRESHOLDS: Record<SceneSensitivity, number> = {
   high: 2.2,
   medium: 6.5,
@@ -151,9 +158,9 @@ export class ScreenRecorderSession {
   }
 
   async start(getStepCount?: () => number): Promise<void> {
-    if (!navigator.mediaDevices?.getDisplayMedia) {
+    if (!isScreenCaptureSupported()) {
       this.callbacks.onError(
-        'Tu navegador no soporta getDisplayMedia(). Usa Chrome, Edge o Firefox en escritorio, o importa un video.',
+        'En celulares (Android/iPhone), los navegadores bloquean la grabación directa. Graba tu pantalla con el grabador integrado de tu celular e importa el video aquí.',
       );
       return;
     }
