@@ -129,6 +129,7 @@ export async function loadBrandConfig(): Promise<BrandConfig> {
     author: 'Soporte Técnico',
     supportContact: 'soporte@empresa.com',
     logoDataUrl: lsLogo,
+    accentColor: '#4f46e5',
     theme: 'dark',
   };
   await db.put('settings', fresh, BRAND_KEY);

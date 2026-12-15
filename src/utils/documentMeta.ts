@@ -87,3 +87,26 @@ export function formatInstructionChipsHtml(text: string): string {
     '<span class="doc-chip doc-chip-ui">$1</span>',
   );
 }
+
+const DEFAULT_ACCENT = '#4f46e5';
+
+export function normalizeAccentColor(hex?: string): string {
+  if (!hex) return DEFAULT_ACCENT;
+  const trimmed = hex.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return DEFAULT_ACCENT;
+}
+
+export function hexToRgb(hex: string): [number, number, number] {
+  const norm = normalizeAccentColor(hex);
+  const r = parseInt(norm.slice(1, 3), 16);
+  const g = parseInt(norm.slice(3, 5), 16);
+  const b = parseInt(norm.slice(5, 7), 16);
+  return [r, g, b];
+}

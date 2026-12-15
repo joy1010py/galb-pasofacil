@@ -1,6 +1,12 @@
 import { jsPDF } from 'jspdf';
 import { exportStepAsJpeg } from '../editor/canvasRenderer';
-import { countActionSteps, estimateReadingTime, getStepDisplayNumber } from '../utils/documentMeta';
+import {
+  countActionSteps,
+  estimateReadingTime,
+  getStepDisplayNumber,
+  hexToRgb,
+  normalizeAccentColor,
+} from '../utils/documentMeta';
 import { loadImage } from '../utils/image';
 import type { BrandConfig, PdfLayoutMode, Project } from '../types';
 
@@ -62,12 +68,14 @@ export async function exportProjectToPdf(
     day: 'numeric',
   });
 
+  const [accentR, accentG, accentB] = hexToRgb(normalizeAccentColor(brand.accentColor));
+
   let cursorY = margin;
 
   // Cover or Executive Header
   if (options.includeCover) {
     // Clean modern cover page
-    doc.setFillColor(79, 70, 229); // Indigo-600
+    doc.setFillColor(accentR, accentG, accentB);
     doc.rect(0, 0, pageW, 10, 'F');
 
     let coverY = 42;
@@ -133,7 +141,7 @@ export async function exportProjectToPdf(
     if (project.appName) {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9.5);
-      doc.setTextColor(79, 70, 229);
+      doc.setTextColor(accentR, accentG, accentB);
       doc.text(`Aplicación / Sitio: ${project.appName}`, margin + 6, coverY + 29);
     }
 
@@ -319,7 +327,7 @@ export async function exportProjectToPdf(
     }
 
     // Step badge + title
-    doc.setFillColor(244, 63, 94); // Coral-500
+    doc.setFillColor(accentR, accentG, accentB);
     doc.circle(margin + 3.2, cursorY + 3.2, 3.2, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');

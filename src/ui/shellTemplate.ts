@@ -406,7 +406,17 @@ export function buildShellHtml(): string {
             </div>
           </div>
 
-          <div class="flex items-center justify-between pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-medium text-slate-500 mr-1">Color de marca:</span>
+              ${['#4f46e5', '#f43f5e', '#0ea5e9', '#10b981', '#f59e0b', '#0f172a']
+                .map(
+                  (hex) =>
+                    `<button type="button" data-brand-accent="${hex}" class="brand-accent-swatch w-5 h-5 rounded-full border border-slate-300 dark:border-slate-600 cursor-pointer transition-transform hover:scale-110" style="background:${hex}" title="${hex}"></button>`,
+                )
+                .join('')}
+              <input id="brand-accent-color" type="color" value="#4f46e5" title="Color personalizado" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0 ml-0.5" />
+            </div>
             <label class="text-xs font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer hover:underline">
               Subir logotipo de empresa
               <input id="brand-logo-input" type="file" accept="image/*" class="hidden" />

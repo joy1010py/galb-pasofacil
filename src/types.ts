@@ -117,5 +117,6 @@ export interface BrandConfig {
   author: string;
   supportContact: string;
   logoDataUrl?: string;
+  accentColor?: string;
   theme: 'dark' | 'light';
 }

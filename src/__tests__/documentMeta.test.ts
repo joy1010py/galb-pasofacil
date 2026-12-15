@@ -7,6 +7,8 @@ import {
   formatRelativeDate,
   getInitials,
   getStepDisplayNumber,
+  hexToRgb,
+  normalizeAccentColor,
 } from '../utils/documentMeta';
 
 function makeStep(kind: Step['kind'] = 'step'): Step {
@@ -84,5 +86,14 @@ describe('documentMeta', () => {
     );
     expect(html).toContain('<span class="doc-chip doc-chip-ui">Guardar &lt;Ahora&gt;</span>!');
     expect(html).not.toContain('<Ahora>');
+  });
+
+  it('normalizes accent colors and converts hex to RGB safely', () => {
+    expect(normalizeAccentColor('#f43f5e')).toBe('#f43f5e');
+    expect(normalizeAccentColor('#abc')).toBe('#aabbcc');
+    expect(normalizeAccentColor('invalid')).toBe('#4f46e5');
+    expect(hexToRgb('#4f46e5')).toEqual([79, 70, 229]);
+    expect(hexToRgb('#f0a')).toEqual([255, 0, 170]);
+    expect(hexToRgb('bad')).toEqual([79, 70, 229]);
   });
 });

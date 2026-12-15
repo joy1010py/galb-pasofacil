@@ -15,15 +15,12 @@ import {
   extractKeyFramesFromVideo,
 } from './capture/videoProcessor';
 import { StepCanvasController } from './editor/stepEditor';
-import {
-  buildStepInstruction,
-  recognizeTextNearPoint,
-} from './ocr/tesseractService';
-import { exportProjectToPdf } from './exporter/pdfExporter';
+import { buildStepInstruction } from './ocr/instructionBuilder';
 import {
   exportProjectToHtml,
   exportProjectToMarkdown,
 } from './exporter/webExporter';
+import { copyProjectToClipboard } from './exporter/clipboardExporter';
 import { fileToCompressedStepImage, uid } from './utils/image';
 import {
   exportProjectAsJson,
@@ -36,7 +33,11 @@ import { icons } from './ui/icons';
 import { showToast } from './ui/toast';
 import { buildShellHtml, escapeAttr } from './ui/shellTemplate';
 import { renderDocumentView } from './ui/documentView';
-import { countActionSteps, getStepDisplayNumber } from './utils/documentMeta';
+import {
+  countActionSteps,
+  getStepDisplayNumber,
+  normalizeAccentColor,
+} from './utils/documentMeta';
 import { StepHistoryManager } from './editor/history';
 import {
   remapAnnotationsToSubCrop,
@@ -377,6 +378,24 @@ async function refreshDocumentView(): Promise<void> {
     },
     onQuickImport: () => {
       document.getElementById('file-import-input')?.click();
+    },
+    onCopyGuide: () => {
+      void copyProjectToClipboard(project, brand)
+        .then(() => {
+          showToast('Guía copiada al portapapeles', 'success');
+        })
+        .catch((err) => {
+          showToast(
+            err instanceof Error ? err.message : 'No se pudo copiar la guía',
+            'error',
+          );
+        });
+    },
+    onPrintGuide: () => {
+      window.print();
+    },
+    onOpenBrandSettings: () => {
+      document.getElementById('btn-brand-modal')?.click();
     },
   });
 }
@@ -885,6 +904,10 @@ async function init(): Promise<void> {
   }
 
   applyTheme(brand.theme);
+  document.documentElement.style.setProperty(
+    '--brand-accent',
+    normalizeAccentColor(brand.accentColor),
+  );
   renderShell();
 
   const titleInput = document.getElementById('project-title-input') as HTMLInputElement;
@@ -957,14 +980,19 @@ async function init(): Promise<void> {
       const ocrStatus = document.getElementById('ocr-status');
       ocrStatus?.classList.remove('hidden');
 
-      const text = await recognizeTextNearPoint(
-        step.imageDataUrl,
-        x,
-        y,
-        step.crop,
-        canvasZoom,
-      );
-      ocrStatus?.classList.add('hidden');
+      let text = '';
+      try {
+        const { recognizeTextNearPoint } = await import('./ocr/tesseractService');
+        text = await recognizeTextNearPoint(
+          step.imageDataUrl,
+          x,
+          y,
+          step.crop,
+          canvasZoom,
+        );
+      } finally {
+        ocrStatus?.classList.add('hidden');
+      }
 
       const pin = step.annotations.find(
         (a) => a.id === pinId && (a.type === 'pin' || a.type === 'hand'),
@@ -1446,15 +1474,42 @@ async function init(): Promise<void> {
   const appNameInput = document.getElementById('brand-app-name') as HTMLInputElement;
   const authorInput = document.getElementById('brand-author') as HTMLInputElement;
   const supportInput = document.getElementById('brand-support') as HTMLInputElement;
+  const accentInput = document.getElementById('brand-accent-color') as HTMLInputElement;
   const coverChk = document.getElementById('brand-cover-chk') as HTMLInputElement;
   const tocChk = document.getElementById('brand-toc-chk') as HTMLInputElement;
   const layoutSel = document.getElementById('brand-layout-select') as HTMLSelectElement;
+
+  const updateBrandAccentUI = (hex: string) => {
+    const norm = normalizeAccentColor(hex);
+    if (accentInput) accentInput.value = norm;
+    document
+      .querySelectorAll<HTMLButtonElement>('.brand-accent-swatch')
+      .forEach((btn) => {
+        const match =
+          btn.dataset.brandAccent?.toLowerCase() === norm.toLowerCase();
+        btn.classList.toggle('ring-2', match);
+        btn.classList.toggle('ring-indigo-500', match);
+        btn.classList.toggle('ring-offset-1', match);
+      });
+  };
+
+  document
+    .querySelectorAll<HTMLButtonElement>('.brand-accent-swatch')
+    .forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.brandAccent) updateBrandAccentUI(btn.dataset.brandAccent);
+      });
+    });
+  accentInput?.addEventListener('input', () => {
+    updateBrandAccentUI(accentInput.value);
+  });
 
   document.getElementById('btn-brand-modal')?.addEventListener('click', () => {
     subtitleInput.value = project.subtitle;
     appNameInput.value = project.appName || '';
     authorInput.value = project.author || brand.author;
     supportInput.value = brand.supportContact;
+    updateBrandAccentUI(normalizeAccentColor(brand.accentColor));
     coverChk.checked = includeCoverInPdf;
     tocChk.checked = includeTocInPdf;
     layoutSel.value = pdfLayoutMode;
@@ -1476,6 +1531,8 @@ async function init(): Promise<void> {
     project.author = authorInput.value;
     brand.author = authorInput.value;
     brand.supportContact = supportInput.value;
+    brand.accentColor = normalizeAccentColor(accentInput?.value);
+    document.documentElement.style.setProperty('--brand-accent', brand.accentColor);
     includeCoverInPdf = coverChk.checked;
     includeTocInPdf = tocChk.checked;
     pdfLayoutMode = (layoutSel.value as PdfLayoutMode) || 'standard';
@@ -1604,6 +1661,7 @@ async function init(): Promise<void> {
   document.getElementById('btn-export-pdf')?.addEventListener('click', async () => {
     try {
       showToast('Generando PDF...');
+      const { exportProjectToPdf } = await import('./exporter/pdfExporter');
       await exportProjectToPdf(project, brand, {
         includeCover: includeCoverInPdf,
         includeToc: includeTocInPdf,

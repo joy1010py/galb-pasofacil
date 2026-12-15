@@ -72,3 +72,35 @@
   color: #a5b4fc;
   border-color: rgba(129, 140, 248, 0.3);
 }
+
+@media print {
+  header,
+  #editor-main,
+  .doc-insert-row,
+  .doc-floating-rail,
+  .doc-topbar-actions,
+  [data-doc-action],
+  #toast-container {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #document-view {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+
+  #document-view {
+    display: block !important;
+  }
+
+  #document-view article {
+    break-inside: avoid;
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+}

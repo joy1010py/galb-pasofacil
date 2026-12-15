@@ -8,6 +8,8 @@ import {
   formatRelativeDate,
   getInitials,
   getStepDisplayNumber,
+  hexToRgb,
+  normalizeAccentColor,
 } from '../utils/documentMeta';
 import { icons } from './icons';
 
@@ -27,6 +29,9 @@ export interface DocumentViewCallbacks {
   onDeleteStep: (index: number) => void;
   onQuickRecord: () => void;
   onQuickImport: () => void;
+  onCopyGuide: () => void;
+  onPrintGuide: () => void;
+  onOpenBrandSettings: () => void;
 }
 
 let renderGeneration = 0;
@@ -76,7 +81,13 @@ function renderCardActions(idx: number, canEditCanvas: boolean): string {
   </div>`;
 }
 
-function renderStepBlock(step: Step, idx: number, steps: Step[]): string {
+function renderStepBlock(
+  step: Step,
+  idx: number,
+  steps: Step[],
+  accent: string,
+  rgb: [number, number, number],
+): string {
   const kind = step.kind ?? 'step';
 
   if (kind === 'section') {
@@ -121,12 +132,13 @@ function renderStepBlock(step: Step, idx: number, steps: Step[]): string {
   const displayNum = getStepDisplayNumber(steps, idx);
   const titleHtml = formatInstructionChipsHtml(step.title || `Paso ${displayNum}`);
   const descHtml = step.description ? formatInstructionChipsHtml(step.description) : '';
+  const [ar, ag, ab] = rgb;
 
   return `
   <article class="group/card rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5 sm:p-6 space-y-3.5 transition hover:border-slate-300 dark:hover:border-slate-700" data-doc-step="${step.id}">
     <div class="flex items-start justify-between gap-3">
       <div class="flex items-start gap-3 flex-1 min-w-0">
-        <span class="w-8 h-8 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold text-sm flex items-center justify-center shrink-0 mt-0.5">${displayNum}</span>
+        <span class="w-8 h-8 rounded-full font-bold text-sm flex items-center justify-center shrink-0 mt-0.5" style="background:rgba(${ar},${ag},${ab},0.13);color:${accent}">${displayNum}</span>
         <div class="flex-1 min-w-0 space-y-1">
           <div data-doc-title-display="${step.id}" title="Haz clic para editar el título"
             class="text-base sm:text-[17px] font-semibold text-slate-900 dark:text-slate-100 leading-snug cursor-text rounded-lg px-1.5 py-0.5 -mx-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
@@ -172,6 +184,9 @@ export async function renderDocumentView(
 ): Promise<void> {
   const currentGen = ++renderGeneration;
   const authorName = (project.author || brand.author || 'Soporte Técnico').trim();
+  const accent = normalizeAccentColor(brand.accentColor);
+  const rgb = hexToRgb(accent);
+  const [ar, ag, ab] = rgb;
   const actionCount = countActionSteps(project.steps);
   const readingTime = estimateReadingTime(project.steps);
   const relativeDate = formatRelativeDate(project.updatedAt);
@@ -180,7 +195,25 @@ export async function renderDocumentView(
 
   const logoHtml = brand.logoDataUrl
     ? `<img src="${brand.logoDataUrl}" alt="Logo" class="w-full h-full object-contain p-1.5" />`
-    : `<span class="text-xl font-extrabold tracking-tight text-rose-500">${escapeHtml(initials)}</span>`;
+    : `<span class="text-xl font-extrabold tracking-tight" style="color:${accent}">${escapeHtml(initials)}</span>`;
+
+  const outlineItemsHtml = project.steps
+    .map((step, idx) => {
+      const kind = step.kind ?? 'step';
+      if (kind === 'tip') return '';
+      const label =
+        kind === 'section'
+          ? `§ ${step.title || 'Sección'}`
+          : `${getStepDisplayNumber(project.steps, idx)}. ${step.title || 'Paso'}`;
+      return `<button type="button" data-doc-jump="${step.id}"
+        class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs truncate hover:bg-slate-100 dark:hover:bg-slate-800 ${
+          kind === 'section'
+            ? 'font-bold text-slate-900 dark:text-slate-100'
+            : 'text-slate-600 dark:text-slate-300'
+        } cursor-pointer">${escapeHtml(label)}</button>`;
+    })
+    .filter(Boolean)
+    .join('');
 
   const stepsHtml =
     project.steps.length === 0
@@ -210,15 +243,28 @@ export async function renderDocumentView(
       ${project.steps
         .map(
           (step, idx) =>
-            `${renderStepBlock(step, idx, project.steps)}\n${renderInsertDivider(idx + 1)}`,
+            `${renderStepBlock(step, idx, project.steps, accent, rgb)}\n${renderInsertDivider(idx + 1)}`,
         )
         .join('\n')}`;
 
   container.innerHTML = `
-  <div class="max-w-[780px] mx-auto py-8 px-4 sm:px-6 space-y-5">
+  <div class="relative max-w-[780px] mx-auto py-6 sm:py-8 px-4 sm:px-6 space-y-5">
+    <!-- Top Compact Document Action Bar -->
+    <div class="doc-topbar-actions flex flex-wrap items-center justify-end gap-2">
+      <button type="button" data-doc-copy class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer">
+        ${icons.copy} Copiar guía
+      </button>
+      <button type="button" data-doc-print class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer">
+        ${icons.printer} Imprimir
+      </button>
+      <button type="button" data-doc-brand class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shadow-2xs transition cursor-pointer">
+        ${icons.settings} Marca
+      </button>
+    </div>
+
     <!-- Hero Header -->
     <section class="flex flex-col sm:flex-row items-start gap-5 pb-4">
-      <div class="w-16 h-16 rounded-full ring-4 ring-rose-500/15 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center overflow-hidden shrink-0">
+      <div class="w-16 h-16 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-center overflow-hidden shrink-0" style="box-shadow: 0 0 0 5px rgba(${ar},${ag},${ab},0.14)">
         ${logoHtml}
       </div>
 
@@ -234,7 +280,7 @@ export async function renderDocumentView(
         <!-- Metadata Strip -->
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400 pt-1">
           <span class="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
-            <span class="w-6 h-6 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center">${escapeHtml(authorInitials)}</span>
+            <span class="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center" style="background:${accent}">${escapeHtml(authorInitials)}</span>
             <span>${escapeHtml(authorName)}</span>
           </span>
           <span>${actionCount} ${actionCount === 1 ? 'paso' : 'pasos'}</span>
@@ -245,7 +291,7 @@ export async function renderDocumentView(
         <!-- App / Site Chip -->
         <div class="pt-1">
           <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs text-xs text-slate-600 dark:text-slate-300">
-            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${accent}"></span>
             <input type="text" data-doc-field="appName" value="${escapeHtml(project.appName || '')}"
               placeholder="+ App o sitio (ej. Excel, Tienda Web)"
               class="bg-transparent border-0 focus:outline-none text-xs font-medium w-52 placeholder:text-slate-400" />
@@ -258,7 +304,65 @@ export async function renderDocumentView(
     <section class="space-y-2.5">
       ${stepsHtml}
     </section>
-  </div>`;
+  </div>
+
+  <!-- Scribe-style Floating Right Rail -->
+  <aside class="doc-floating-rail hidden xl:flex fixed right-5 top-24 z-20 flex-col gap-2">
+    ${
+      outlineItemsHtml
+        ? `<div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex flex-col gap-1">
+            <button type="button" data-doc-outline-toggle title="Índice rápido"
+              class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+              ${icons.list}
+            </button>
+            <div data-doc-outline-menu class="hidden absolute right-12 top-0 w-64 max-h-80 overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 shadow-xl space-y-0.5">
+              <div class="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Índice de la guía</div>
+              ${outlineItemsHtml}
+            </div>
+          </div>`
+        : ''
+    }
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex flex-col gap-1">
+      <button type="button" data-doc-copy title="Copiar guía al portapapeles"
+        class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+        ${icons.copy}
+      </button>
+      <button type="button" data-doc-print title="Imprimir / Guardar PDF"
+        class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+        ${icons.printer}
+      </button>
+      <button type="button" data-doc-brand title="Marca, color y portada"
+        class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+        ${icons.settings}
+      </button>
+    </div>
+  </aside>`;
+
+  // Bind Document Quick Actions & Floating Rail
+  container.querySelectorAll('[data-doc-copy]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onCopyGuide());
+  });
+  container.querySelectorAll('[data-doc-print]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onPrintGuide());
+  });
+  container.querySelectorAll('[data-doc-brand]').forEach((btn) => {
+    btn.addEventListener('click', () => callbacks.onOpenBrandSettings());
+  });
+
+  const outlineToggle = container.querySelector('[data-doc-outline-toggle]');
+  const outlineMenu = container.querySelector('[data-doc-outline-menu]');
+  outlineToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    outlineMenu?.classList.toggle('hidden');
+  });
+  container.querySelectorAll<HTMLButtonElement>('[data-doc-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.docJump;
+      outlineMenu?.classList.add('hidden');
+      const target = container.querySelector<HTMLElement>(`[data-doc-step="${id}"]`);
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  });
 
   // Bind Hero Meta Inputs
   container

@@ -7,6 +7,8 @@ import {
   formatInstructionChipsHtml,
   getInitials,
   getStepDisplayNumber,
+  hexToRgb,
+  normalizeAccentColor,
 } from '../utils/documentMeta';
 
 function downloadBlob(blob: Blob, filename: string): void {
@@ -55,6 +57,8 @@ export async function exportProjectToHtml(
   );
 
   const authorName = (project.author || brand.author || 'Soporte Técnico').trim();
+  const accent = normalizeAccentColor(brand.accentColor);
+  const [ar, ag, ab] = hexToRgb(accent);
   const actionCount = countActionSteps(project.steps);
   const readingTime = estimateReadingTime(project.steps);
   const dateStr = new Date().toLocaleDateString('es-ES', {
@@ -110,16 +114,16 @@ export async function exportProjectToHtml(
     .print-btn:hover { background: #f1f5f9; }
     .container { max-width: 780px; margin: 0 auto; }
     .hero { display: flex; align-items: flex-start; gap: 1.25rem; margin-bottom: 2rem; }
-    .hero-logo { width: 64px; height: 64px; border-radius: 999px; background: #ffffff; border: 1px solid #e2e8f0; box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.12); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; font-size: 1.25rem; font-weight: 800; color: #f43f5e; }
+    .hero-logo { width: 64px; height: 64px; border-radius: 999px; background: #ffffff; border: 1px solid #e2e8f0; box-shadow: 0 0 0 5px rgba(${ar}, ${ag}, ${ab}, 0.14); display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; font-size: 1.25rem; font-weight: 800; color: ${accent}; }
     .hero-logo img { width: 100%; height: 100%; object-fit: contain; padding: 6px; }
     .hero-body { flex: 1; min-width: 0; }
     .hero h1 { margin: 0 0 .45rem; font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.02em; }
     .subtitle { color: #475569; margin: 0 0 .85rem; font-size: .98rem; }
     .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; color: #64748b; font-size: .85rem; }
     .author-pill { display: inline-flex; align-items: center; gap: .45rem; color: #1e293b; font-weight: 600; }
-    .author-avatar { width: 22px; height: 22px; border-radius: 999px; background: #f43f5e; color: #ffffff; font-size: .7rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+    .author-avatar { width: 22px; height: 22px; border-radius: 999px; background: ${accent}; color: #ffffff; font-size: .7rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
     .app-chip { display: inline-flex; align-items: center; gap: .4rem; margin-top: .75rem; padding: .28rem .65rem; border-radius: 8px; background: #ffffff; border: 1px solid #e2e8f0; font-size: .8rem; font-weight: 600; color: #334155; }
-    .app-dot { width: 8px; height: 8px; border-radius: 999px; background: #f43f5e; }
+    .app-dot { width: 8px; height: 8px; border-radius: 999px; background: ${accent}; }
     .section-heading { margin: 2rem 0 .75rem; padding-bottom: .4rem; border-bottom: 1px solid #e2e8f0; font-size: 1.25rem; font-weight: 700; color: #0f172a; }
     .tip-card { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 16px; padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; }
     .tip-head { display: flex; align-items: center; gap: .55rem; margin-bottom: .35rem; }
@@ -127,7 +131,7 @@ export async function exportProjectToHtml(
     .tip-body { margin: 0 0 0 1.85rem; font-size: .92rem; color: #92400e; }
     .step { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.35rem 1.5rem; margin-bottom: 1.25rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
     .step-head { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: 1rem; }
-    .badge { width: 30px; height: 30px; border-radius: 999px; background: #eef2ff; color: #4338ca; font-weight: 700; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+    .badge { width: 30px; height: 30px; border-radius: 999px; background: rgba(${ar}, ${ag}, ${ab}, 0.12); color: ${accent}; font-weight: 700; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
     .step-text { flex: 1; min-width: 0; }
     .step h2 { margin: 0 0 .25rem; font-size: 1.05rem; font-weight: 600; line-height: 1.4; }
     .step p { color: #475569; margin: 0; font-size: .92rem; }
