@@ -14,6 +14,13 @@ import {
   normalizeAccentColor,
 } from '../utils/documentMeta';
 import { loadImage } from '../utils/image';
+import {
+  fitImageInBox,
+  formatPdfStepTitle,
+  getPairedPortraitMaxImgHeight,
+  getSingleStepMaxImgHeight,
+  isPortraitDimensions,
+} from './pdfLayout';
 import type { BrandConfig, PdfLayoutMode, Project } from '../types';
 
 export interface PdfExportOptions {
@@ -72,7 +79,7 @@ export async function exportProjectToPdf(
 
   const pageW = doc.internal.pageSize.getWidth(); // 210mm
   const pageH = doc.internal.pageSize.getHeight(); // 297mm
-  const margin = 15;
+  const margin = 14;
   const contentW = pageW - margin * 2;
   const footerH = 14;
   const maxBodyY = pageH - margin - footerH;
@@ -247,10 +254,64 @@ export async function exportProjectToPdf(
   }
 
   const layoutMode = options.layoutMode ?? 'standard';
-  const maxImgH =
-    layoutMode === 'detailed' ? 175 : layoutMode === 'compact' ? 72 : 105;
 
-  // Render each step with smart pagination (never split an image across pages)
+  interface ExportedImg {
+    dataUrl: string;
+    width: number;
+    height: number;
+  }
+
+  let prefetched: { index: number; data: ExportedImg } | null = null;
+  const getExportedStep = async (
+    idx: number,
+    stepNum: number,
+  ): Promise<ExportedImg> => {
+    if (prefetched && prefetched.index === idx) {
+      const hit = prefetched.data;
+      prefetched = null;
+      return hit;
+    }
+    return exportStepAsJpeg(project.steps[idx], stepNum, 1400, 0.88);
+  };
+
+  const drawStepHeader = (
+    x: number,
+    y: number,
+    stepNum: number,
+    titleLines: string[],
+    descLines: string[],
+    optionsStyle: {
+      badgeRadius: number;
+      titleSize: number;
+      titleLineH: number;
+      descSize: number;
+      descLineH: number;
+    },
+  ) => {
+    const r = optionsStyle.badgeRadius;
+    doc.setFillColor(accentR, accentG, accentB);
+    doc.circle(x + r, y + r, r, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(r >= 3 ? 8.5 : 8);
+    doc.text(String(stepNum), x + r, y + r + 1.05, { align: 'center' });
+
+    const textX = x + r * 2 + 2.5;
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(optionsStyle.titleSize);
+    doc.text(titleLines, textX, y + r + 1.2);
+
+    const afterTitleY = y + Math.max(titleLines.length * optionsStyle.titleLineH, r * 2);
+    if (descLines.length > 0) {
+      doc.setTextColor(71, 85, 105);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(optionsStyle.descSize);
+      doc.text(descLines, x, afterTitleY + 2.2);
+    }
+  };
+
+  // Render each step with smart pagination and adaptive portrait/landscape layout
   const totalSteps = project.steps.length;
   for (let i = 0; i < totalSteps; i++) {
     const step = project.steps[i];
@@ -303,74 +364,206 @@ export async function exportProjectToPdf(
         doc.setTextColor(120, 53, 15);
         doc.text(tipDescLines, margin + 5, cursorY + 6 + tipTitleLines.length * 5 + 1);
       }
-      cursorY += boxH + 8;
+      cursorY += boxH + 7;
       continue;
     }
 
     if (!step.imageDataUrl) continue;
 
-    const exported = await exportStepAsJpeg(step, stepNum, 1400, 0.85);
+    const exported = await getExportedStep(i, stepNum);
+    const isPortrait = isPortraitDimensions(exported.width, exported.height);
 
-    // Measure text block height
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    const titleLines = doc.splitTextToSize(`${stepNum}. ${step.title}`, contentW - 10);
+    // Pair consecutive portrait (mobile) screenshots side-by-side in standard & compact modes
+    const nextIdx = i + 1;
+    const nextStep = nextIdx < totalSteps ? project.steps[nextIdx] : null;
+    if (
+      isPortrait &&
+      (layoutMode === 'standard' || layoutMode === 'compact') &&
+      nextStep &&
+      (nextStep.kind ?? 'step') === 'step' &&
+      nextStep.imageDataUrl
+    ) {
+      const nextStepNum = getStepDisplayNumber(project.steps, nextIdx);
+      const nextExported = await getExportedStep(nextIdx, nextStepNum);
+      if (isPortraitDimensions(nextExported.width, nextExported.height)) {
+        const colGap = 8;
+        const colW = (contentW - colGap) / 2;
+        const pad = 4.5;
+        const innerW = colW - pad * 2;
+        const badgeR = 2.8;
+        const titleMaxW = innerW - (badgeR * 2 + 2.5);
 
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    const descLines = step.description
-      ? doc.splitTextToSize(step.description, contentW - 4)
-      : [];
+        const leftTitle = formatPdfStepTitle(step.title, stepNum);
+        const rightTitle = formatPdfStepTitle(nextStep.title, nextStepNum);
 
-    const textHeight = titleLines.length * 5.5 + (descLines.length > 0 ? descLines.length * 4.8 + 2 : 0) + 4;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        const leftTitleLines = doc.splitTextToSize(leftTitle, titleMaxW);
+        const rightTitleLines = doc.splitTextToSize(rightTitle, titleMaxW);
 
-    // Fit image cleanly within max dimensions based on chosen layoutMode
-    const imgRatio = exported.width / exported.height;
-    let drawW = contentW;
-    let drawH = drawW / imgRatio;
-    if (drawH > maxImgH) {
-      drawH = maxImgH;
-      drawW = drawH * imgRatio;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        const leftDescLines = step.description
+          ? doc.splitTextToSize(step.description, innerW)
+          : [];
+        const rightDescLines = nextStep.description
+          ? doc.splitTextToSize(nextStep.description, innerW)
+          : [];
+
+        const calcHeaderH = (tLines: string[], dLines: string[]) =>
+          Math.max(tLines.length * 4.4, badgeR * 2) +
+          (dLines.length > 0 ? dLines.length * 3.9 + 1.5 : 0);
+
+        const headerH = Math.max(
+          calcHeaderH(leftTitleLines, leftDescLines),
+          calcHeaderH(rightTitleLines, rightDescLines),
+        );
+
+        const chromeH = pad + headerH + 3 + pad;
+        const maxPossibleImgH = maxBodyY - margin - chromeH;
+        const pairMaxImgH = Math.min(
+          getPairedPortraitMaxImgHeight(layoutMode),
+          Math.max(40, maxPossibleImgH),
+        );
+
+        const leftBox = fitImageInBox(exported.width, exported.height, innerW, pairMaxImgH);
+        const rightBox = fitImageInBox(
+          nextExported.width,
+          nextExported.height,
+          innerW,
+          pairMaxImgH,
+        );
+        const imgAreaH = Math.max(leftBox.drawH, rightBox.drawH);
+        const cardH = chromeH + imgAreaH;
+
+        if (cursorY > margin + 2 && cursorY + cardH > maxBodyY) {
+          doc.addPage();
+          cursorY = margin;
+        }
+
+        const pairItems = [
+          {
+            x: margin,
+            num: stepNum,
+            titleLines: leftTitleLines,
+            descLines: leftDescLines,
+            img: exported,
+            box: leftBox,
+          },
+          {
+            x: margin + colW + colGap,
+            num: nextStepNum,
+            titleLines: rightTitleLines,
+            descLines: rightDescLines,
+            img: nextExported,
+            box: rightBox,
+          },
+        ];
+
+        for (const item of pairItems) {
+          doc.setFillColor(255, 255, 255);
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.3);
+          doc.roundedRect(item.x, cursorY, colW, cardH, 3, 3, 'FD');
+
+          drawStepHeader(item.x + pad, cursorY + pad, item.num, item.titleLines, item.descLines, {
+            badgeRadius: badgeR,
+            titleSize: 10,
+            titleLineH: 4.4,
+            descSize: 8.5,
+            descLineH: 3.9,
+          });
+
+          const imgY = cursorY + pad + headerH + 3 + (imgAreaH - item.box.drawH) / 2;
+          const imgX = item.x + pad + (innerW - item.box.drawW) / 2;
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.3);
+          doc.addImage(
+            item.img.dataUrl,
+            'JPEG',
+            imgX,
+            imgY,
+            item.box.drawW,
+            item.box.drawH,
+            undefined,
+            'FAST',
+          );
+          doc.rect(imgX, imgY, item.box.drawW, item.box.drawH, 'S');
+        }
+
+        cursorY += cardH + 6.5;
+        options.onProgress?.(i + 2, totalSteps);
+        i++; // Skip next step since it was rendered alongside current step
+        continue;
+      } else {
+        prefetched = { index: nextIdx, data: nextExported };
+      }
     }
 
-    const stepTotalHeight = textHeight + drawH + 10;
+    // Single-column card (landscape screenshots, detailed mode, or standalone portrait step)
+    const padX = 5;
+    const padY = 5;
+    const innerW = contentW - padX * 2;
+    const badgeR = 3.2;
+    const cleanTitle = formatPdfStepTitle(step.title, stepNum);
 
-    // If step doesn't fit on current page (and we're not at top), move to next page
-    if (cursorY > margin + 2 && cursorY + stepTotalHeight > maxBodyY) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11.5);
+    const titleLines = doc.splitTextToSize(cleanTitle, innerW - (badgeR * 2 + 2.5));
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    const descLines = step.description
+      ? doc.splitTextToSize(step.description, innerW)
+      : [];
+
+    const headerH =
+      Math.max(titleLines.length * 5, badgeR * 2) +
+      (descLines.length > 0 ? descLines.length * 4.4 + 2 : 0);
+
+    const chromeH = padY + headerH + 3.5 + padY;
+    const availFreshImgH = maxBodyY - margin - chromeH;
+    const singleMaxImgH = Math.min(
+      getSingleStepMaxImgHeight(layoutMode, isPortrait, availFreshImgH),
+      Math.max(40, availFreshImgH),
+    );
+    const { drawW, drawH } = fitImageInBox(
+      exported.width,
+      exported.height,
+      innerW,
+      singleMaxImgH,
+    );
+    const cardH = chromeH + drawH;
+
+    if (
+      cursorY > margin + 2 &&
+      (layoutMode === 'detailed' || cursorY + cardH > maxBodyY)
+    ) {
       doc.addPage();
       cursorY = margin;
     }
 
-    // Step badge + title
-    doc.setFillColor(accentR, accentG, accentB);
-    doc.circle(margin + 3.2, cursorY + 3.2, 3.2, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.text(String(stepNum), margin + 3.2, cursorY + 4.3, { align: 'center' });
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, cursorY, contentW, cardH, 3, 3, 'FD');
 
-    doc.setTextColor(15, 23, 42);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(titleLines, margin + 9, cursorY + 4.5);
-    cursorY += titleLines.length * 5.5 + 2;
+    drawStepHeader(margin + padX, cursorY + padY, stepNum, titleLines, descLines, {
+      badgeRadius: badgeR,
+      titleSize: 11.5,
+      titleLineH: 5,
+      descSize: 9.5,
+      descLineH: 4.4,
+    });
 
-    if (descLines.length > 0) {
-      doc.setTextColor(71, 85, 105);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.text(descLines, margin + 9, cursorY + 2);
-      cursorY += descLines.length * 4.8 + 3;
-    }
-
-    // Centered image with subtle border
-    const imgX = margin + (contentW - drawW) / 2;
+    const imgX = margin + padX + (innerW - drawW) / 2;
+    const imgY = cursorY + padY + headerH + 3.5;
     doc.setDrawColor(203, 213, 225);
     doc.setLineWidth(0.3);
-    doc.addImage(exported.dataUrl, 'JPEG', imgX, cursorY, drawW, drawH, undefined, 'FAST');
-    doc.rect(imgX, cursorY, drawW, drawH, 'S');
+    doc.addImage(exported.dataUrl, 'JPEG', imgX, imgY, drawW, drawH, undefined, 'FAST');
+    doc.rect(imgX, imgY, drawW, drawH, 'S');
 
-    cursorY += drawH + 10;
+    cursorY += cardH + 7;
   }
 
   // Add footers to all pages
