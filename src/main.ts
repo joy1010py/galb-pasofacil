@@ -11,6 +11,11 @@ import {
 } from './storage/db';
 import { ScreenRecorderSession } from './capture/screenRecorder';
 import {
+  drainNativeCaptures,
+  isNativeAndroidApp,
+  startNativeFloatingCapture,
+} from './capture/nativeAndroidCapture';
+import {
   captureVideoElementFrame,
   extractKeyFramesFromVideo,
 } from './capture/videoProcessor';
@@ -33,6 +38,7 @@ import { icons } from './ui/icons';
 import { showToast } from './ui/toast';
 import { buildShellHtml, escapeAttr } from './ui/shellTemplate';
 import { renderDocumentView } from './ui/documentView';
+import { DocInlineEditorController } from './ui/docInlineEditor';
 import {
   countActionSteps,
   getStepDisplayNumber,
@@ -71,6 +77,27 @@ let workspaceMode: 'editor' | 'document' = 'editor';
 let pendingInsertIndex: number | null = null;
 
 const historyManager = new StepHistoryManager(40);
+const docInlineEditor = new DocInlineEditorController({
+  onBeforeMutate: (step) => pushUndoSnapshot(step),
+  onUndo: (step) => historyManager.undo(step),
+  onRedo: (step) => historyManager.redo(step),
+  onChanged: () => {
+    scheduleSave();
+    renderStepsList();
+  },
+  onTextRequested: (step, x, y, color) => {
+    activeStepId = step.id;
+    openTextModal(x, y, color);
+  },
+  onEditTextRequested: (step, ann) => {
+    activeStepId = step.id;
+    openEditTextModal(ann);
+  },
+  onOcrCompleted: () => {
+    scheduleSave();
+    renderStepsList();
+  },
+});
 
 const voiceDictation = new VoiceDictationSession({
   onFinalText: (text) => {
@@ -338,6 +365,9 @@ function renderShell(): void {
 async function refreshDocumentView(): Promise<void> {
   const docContainer = document.getElementById('document-view');
   if (!docContainer) return;
+  if (docInlineEditor.isEditing()) {
+    await docInlineEditor.close();
+  }
   await renderDocumentView(docContainer, project, brand, {
     onProjectMetaChanged: (patch) => {
       if (patch.title !== undefined) {
@@ -367,14 +397,18 @@ async function refreshDocumentView(): Promise<void> {
         document.getElementById('doc-insert-image-input')?.click();
       }
     },
-    onEditInCanvas: (stepId) => {
+    onEditInCanvas: (stepId, cardEl, slotEl) => {
+      const idx = project.steps.findIndex((s) => s.id === stepId);
+      const step = idx >= 0 ? project.steps[idx] : null;
+      if (!step) return;
       activeStepId = stepId;
-      setWorkspaceMode('editor');
+      const displayNum = getStepDisplayNumber(project.steps, idx) || idx + 1;
+      void docInlineEditor.openStep(step, displayNum, cardEl, slotEl);
     },
     onMoveStep: (index, delta) => moveStep(index, delta),
     onDeleteStep: (index) => deleteStep(index),
     onQuickRecord: () => {
-      void screenRecorder.start(() => project.steps.length);
+      void triggerScreenCapture();
     },
     onQuickImport: () => {
       document.getElementById('file-import-input')?.click();
@@ -430,6 +464,7 @@ function setWorkspaceMode(mode: 'editor' | 'document'): void {
     btnDoc?.classList.add(...activeCls);
     void refreshDocumentView();
   } else {
+    void docInlineEditor.close();
     docView?.classList.add('hidden');
     editorMain?.classList.remove('hidden');
     btnDoc?.classList.remove(...activeCls);
@@ -685,7 +720,7 @@ function updateColorUI(): void {
 let pendingTextCoords: { x: number; y: number } | null = null;
 let editingTextAnnotationId: string | null = null;
 
-function openTextModal(x: number, y: number): void {
+function openTextModal(x: number, y: number, colorOverride?: string): void {
   editingTextAnnotationId = null;
   pendingTextCoords = { x, y };
   const modal = document.getElementById('text-modal');
@@ -695,7 +730,7 @@ function openTextModal(x: number, y: number): void {
   const bgChk = document.getElementById('text-ann-bg') as HTMLInputElement | null;
   const confirmBtn = document.getElementById('btn-confirm-text');
   if (sizeSel) sizeSel.value = '22';
-  if (colorInput) colorInput.value = activeColor;
+  if (colorInput) colorInput.value = colorOverride || activeColor;
   if (bgChk) bgChk.checked = true;
   if (confirmBtn) confirmBtn.textContent = 'Insertar texto';
   if (input) {
@@ -1051,8 +1086,7 @@ async function init(): Promise<void> {
   });
 
   const startOrStopRecording = () => {
-    if (screenRecorder.isRecording) screenRecorder.stop();
-    else void screenRecorder.start(() => project.steps.length);
+    void triggerScreenCapture();
   };
   document.getElementById('btn-record-screen')?.addEventListener('click', startOrStopRecording);
   document.getElementById('btn-empty-record')?.addEventListener('click', startOrStopRecording);
@@ -1261,6 +1295,7 @@ async function init(): Promise<void> {
 
     scheduleSave();
     void canvasController?.render();
+    void docInlineEditor.renderIfActive();
     closeTextModal();
   };
 
@@ -1412,21 +1447,44 @@ async function init(): Promise<void> {
 
     if (isTyping) return;
 
+    if (
+      e.key === 'Escape' &&
+      workspaceMode === 'document' &&
+      docInlineEditor.isEditing()
+    ) {
+      e.preventDefault();
+      void docInlineEditor.close();
+      return;
+    }
+
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      if (e.shiftKey) void performRedo();
-      else void performUndo();
+      if (workspaceMode === 'document' && docInlineEditor.isEditing()) {
+        if (e.shiftKey) void docInlineEditor.performRedo();
+        else void docInlineEditor.performUndo();
+      } else {
+        if (e.shiftKey) void performRedo();
+        else void performUndo();
+      }
       return;
     }
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
       e.preventDefault();
-      void performRedo();
+      if (workspaceMode === 'document' && docInlineEditor.isEditing()) {
+        void docInlineEditor.performRedo();
+      } else {
+        void performRedo();
+      }
       return;
     }
 
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (canvasController?.deleteSelectedAnnotation()) {
+      const deleted =
+        workspaceMode === 'document' && docInlineEditor.isEditing()
+          ? docInlineEditor.deleteSelected()
+          : canvasController?.deleteSelectedAnnotation();
+      if (deleted) {
         e.preventDefault();
       }
     }
@@ -1690,6 +1748,56 @@ async function init(): Promise<void> {
       showToast(err instanceof Error ? err.message : 'Error al exportar Markdown', 'error');
     }
   });
+
+  if (isNativeAndroidApp()) {
+    await syncNativeCaptures();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void syncNativeCaptures();
+    });
+    window.addEventListener('focus', () => {
+      void syncNativeCaptures();
+    });
+  }
+}
+
+let isSyncingNative = false;
+
+async function syncNativeCaptures(): Promise<void> {
+  if (isSyncingNative || !isNativeAndroidApp()) return;
+  isSyncingNative = true;
+  try {
+    const frames = await drainNativeCaptures();
+    for (const f of frames) {
+      addStepFromImage(f.dataUrl, f.width, f.height, f.label || 'Android');
+    }
+  } catch {
+    // Ignore transient resume drain errors
+  } finally {
+    isSyncingNative = false;
+  }
+}
+
+async function triggerScreenCapture(): Promise<void> {
+  if (isNativeAndroidApp()) {
+    try {
+      const status = await startNativeFloatingCapture();
+      if (status === 'needs_overlay') {
+        showToast(
+          "Activa 'Mostrar sobre otras apps' para GALB - PasoFácil y vuelve a pulsar Grabar Pantalla.",
+          'info',
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'No se pudo iniciar la burbuja de captura',
+        'error',
+      );
+    }
+    return;
+  }
+
+  if (screenRecorder.isRecording) screenRecorder.stop();
+  else void screenRecorder.start(() => project.steps.length);
 }
 
 void init();

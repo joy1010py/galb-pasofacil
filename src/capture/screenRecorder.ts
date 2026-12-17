@@ -1,4 +1,5 @@
 import { canvasToCompressedJpeg } from '../utils/image';
+import { isNativeAndroidApp } from './nativeAndroidCapture';
 import { SceneChangeDetector } from './sceneDetector';
 import type { SceneSensitivity } from '../types';
 
@@ -15,8 +16,9 @@ interface DocumentPictureInPictureApi {
 
 export function isScreenCaptureSupported(): boolean {
   return (
-    typeof navigator !== 'undefined' &&
-    Boolean(navigator.mediaDevices?.getDisplayMedia)
+    isNativeAndroidApp() ||
+    (typeof navigator !== 'undefined' &&
+      Boolean(navigator.mediaDevices?.getDisplayMedia))
   );
 }
 

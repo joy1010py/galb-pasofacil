@@ -25,7 +25,11 @@ export interface DocumentViewCallbacks {
     patch: { title?: string; description?: string },
   ) => void;
   onInsertAt: (index: number, action: 'image' | 'tip' | 'section') => void;
-  onEditInCanvas: (stepId: string) => void;
+  onEditInCanvas: (
+    stepId: string,
+    cardEl: HTMLElement,
+    slotEl: HTMLElement,
+  ) => void;
   onMoveStep: (index: number, delta: -1 | 1) => void;
   onDeleteStep: (index: number) => void;
   onQuickRecord: () => void;
@@ -523,15 +527,18 @@ export async function renderDocumentView(
     });
   });
 
-  // Card action buttons & image click -> Canvas editor
+  // Card action buttons & image click -> Inline Canvas Editor
   container.querySelectorAll<HTMLButtonElement>('[data-doc-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.docAction;
       const idx = Number(btn.dataset.idx);
       const step = project.steps[idx];
       if (!step) return;
-      if (action === 'edit') callbacks.onEditInCanvas(step.id);
-      else if (action === 'up') callbacks.onMoveStep(idx, -1);
+      if (action === 'edit') {
+        const card = container.querySelector<HTMLElement>(`[data-doc-step="${step.id}"]`);
+        const slot = card?.querySelector<HTMLElement>(`[data-doc-open-canvas="${step.id}"]`);
+        if (card && slot) callbacks.onEditInCanvas(step.id, card, slot);
+      } else if (action === 'up') callbacks.onMoveStep(idx, -1);
       else if (action === 'down') callbacks.onMoveStep(idx, 1);
       else if (action === 'delete') callbacks.onDeleteStep(idx);
     });
@@ -539,8 +546,10 @@ export async function renderDocumentView(
 
   container.querySelectorAll<HTMLElement>('[data-doc-open-canvas]').forEach((box) => {
     box.addEventListener('click', () => {
+      if (box.querySelector('.doc-inline-viewport')) return;
       const stepId = box.dataset.docOpenCanvas;
-      if (stepId) callbacks.onEditInCanvas(stepId);
+      const card = box.closest<HTMLElement>('[data-doc-step]');
+      if (stepId && card) callbacks.onEditInCanvas(stepId, card, box);
     });
   });
 
