@@ -64,7 +64,7 @@ import type {
 let project: Project;
 let brand: BrandConfig;
 let activeStepId: string | null = null;
-let activeTool: EditorTool = 'pin';
+let activeTool: EditorTool = 'select';
 let activeColor = '#f43f5e';
 let canvasZoom = 1;
 let includeCoverInPdf = true;
@@ -1048,6 +1048,10 @@ async function init(): Promise<void> {
         if (dEl) dEl.value = step.description;
         renderStepsList();
       }
+      showToast(
+        text ? `OCR: «${text}»` : 'Pin colocado (sin texto detectado)',
+        text ? 'success' : 'info',
+      );
       scheduleSave();
     },
     onPendingCropChanged: (crop: CropRect | null) => {
@@ -1066,12 +1070,13 @@ async function init(): Promise<void> {
       });
       activeTool = 'pin';
       updateToolButtons();
-  updateColorUI();
+      updateColorUI();
       canvasController?.setTool('pin');
       showToast(`Zoom ${Math.round(canvasZoom * 100)}% aplicado. Haz clic para colocar Pin + OCR.`);
     },
   });
 
+  canvasController.setTool(activeTool);
   updateToolButtons();
   updateColorUI();
   renderStepsList();
@@ -1330,7 +1335,7 @@ async function init(): Promise<void> {
       const tool = btn.dataset.tool as EditorTool;
       activeTool = tool;
       updateToolButtons();
-  updateColorUI();
+      updateColorUI();
       canvasController?.setTool(tool);
     });
   });

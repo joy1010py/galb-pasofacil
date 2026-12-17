@@ -304,7 +304,7 @@ export function buildShellHtml(): string {
             </div>
 
             <div id="canvas-viewport" class="relative w-full h-[46vh] sm:h-[56vh] lg:h-[64vh] bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 overflow-auto p-3 flex">
-              <canvas id="step-canvas" class="m-auto block rounded-lg shadow-sm touch-none shrink-0"></canvas>
+              <canvas id="step-canvas" class="m-auto block rounded-lg shadow-sm shrink-0"></canvas>
             </div>
           </div>
         </div>

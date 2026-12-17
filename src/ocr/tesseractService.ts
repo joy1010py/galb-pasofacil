@@ -8,15 +8,21 @@ let ocrQueue: Promise<unknown> = Promise.resolve();
 async function getOcrWorker(): Promise<Worker> {
   if (!workerPromise) {
     workerPromise = (async () => {
-      const worker = await createWorker('spa+eng', 1, {
-        workerPath: '/tesseract/worker.min.js',
-        corePath: '/tesseract',
-        langPath: '/tesseract/lang',
-        logger: () => {
-          // Silent background progress
-        },
-      });
-      return worker;
+      try {
+        const worker = await createWorker('spa', 1, {
+          workerPath: '/tesseract/worker.min.js',
+          corePath: '/tesseract',
+          langPath: '/tesseract/lang',
+          workerBlobURL: false,
+          logger: () => {
+            // Silent background progress
+          },
+        });
+        return worker;
+      } catch (err) {
+        workerPromise = null;
+        throw err;
+      }
     })();
   }
   return workerPromise;
@@ -74,10 +80,15 @@ async function runOcrAtPoint(
     const sw = crop ? crop.w * img.naturalWidth : img.naturalWidth;
     const sh = crop ? crop.h * img.naturalHeight : img.naturalHeight;
 
-    // Tighter ROI (~13% width, ~11% height), further narrowed when user zooms in
+    // Adapt ROI to screenshot orientation (portrait mobile shots have wider relative button labels)
+    const isPortrait = sh > sw;
     const zoomFactor = Math.max(1, Math.min(3, zoomLevel));
-    const baseRoiW = Math.max(150, Math.min(230, Math.round(sw * 0.13)));
-    const baseRoiH = Math.max(80, Math.min(115, Math.round(sh * 0.11)));
+    const baseRoiW = isPortrait
+      ? Math.max(260, Math.min(460, Math.round(sw * 0.42)))
+      : Math.max(150, Math.min(240, Math.round(sw * 0.14)));
+    const baseRoiH = isPortrait
+      ? Math.max(95, Math.min(180, Math.round(sh * 0.1)))
+      : Math.max(80, Math.min(120, Math.round(sh * 0.11)));
     const roiW = Math.min(sw, Math.max(95, Math.round(baseRoiW / Math.sqrt(zoomFactor))));
     const roiH = Math.min(sh, Math.max(55, Math.round(baseRoiH / Math.sqrt(zoomFactor))));
 
@@ -91,8 +102,8 @@ async function runOcrAtPoint(
     const clickInRoiX = centerX - rx;
     const clickInRoiY = centerY - ry;
 
-    // Upscale 3x for crisp OCR on small UI labels
-    const scale = 3;
+    // Upscale 2x-3x for crisp OCR on small UI labels without bloating memory on large mobile ROIs
+    const scale = roiW > 300 ? 2 : 3;
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(roiW * scale);
     canvas.height = Math.round(roiH * scale);
@@ -135,7 +146,7 @@ async function runOcrAtPoint(
     let bestScore = Infinity;
 
     for (const line of lines) {
-      if (line.confidence < 50) continue;
+      if (line.confidence < 40) continue;
       const cleaned = cleanOcrLine(line.text || '');
       if (!isMeaningfulText(cleaned)) continue;
 

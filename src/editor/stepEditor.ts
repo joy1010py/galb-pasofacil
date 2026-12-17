@@ -23,7 +23,7 @@ export class StepCanvasController {
   private canvas: HTMLCanvasElement;
   private step: Step | null = null;
   private stepNumber = 1;
-  private tool: EditorTool = 'pin';
+  private tool: EditorTool = 'select';
   private activeColor = '#f43f5e';
   private callbacks: StepEditorCallbacks;
 
@@ -38,10 +38,18 @@ export class StepCanvasController {
   private draftAnnotation: Annotation | undefined;
   private pendingCrop: CropRect | null = null;
   private pendingZoom: CropRect | null = null;
+  private pendingTap: {
+    x: number;
+    y: number;
+    clientX: number;
+    clientY: number;
+    pointerId: number;
+  } | null = null;
 
   constructor(canvas: HTMLCanvasElement, callbacks: StepEditorCallbacks) {
     this.canvas = canvas;
     this.callbacks = callbacks;
+    this.setTool(this.tool);
     this.bindEvents();
   }
 
@@ -71,6 +79,7 @@ export class StepCanvasController {
     }
     this.canvas.style.cursor =
       tool === 'zoom' ? 'zoom-in' : tool === 'select' ? 'default' : 'crosshair';
+    this.canvas.style.touchAction = tool === 'select' ? 'pan-x pan-y' : 'none';
   }
 
   async setStep(step: Step | null, stepNumber: number): Promise<void> {
@@ -226,8 +235,6 @@ export class StepCanvasController {
 
     this.canvas.addEventListener('pointerdown', (e) => {
       if (!this.step) return;
-      e.preventDefault();
-      this.canvas.setPointerCapture(e.pointerId);
       const { x, y } = this.getNormalizedCoords(e);
 
       if (this.tool === 'select') {
@@ -235,6 +242,8 @@ export class StepCanvasController {
         this.selectedAnnotationId = hit ? hit.id : null;
         this.callbacks.onSelectionChanged(hit);
         if (hit) {
+          e.preventDefault();
+          this.canvas.setPointerCapture(e.pointerId);
           this.isDragging = true;
           this.draggingAnnotationId = hit.id;
           this.dragMutated = false;
@@ -245,27 +254,22 @@ export class StepCanvasController {
         return;
       }
 
+      e.preventDefault();
+      this.canvas.setPointerCapture(e.pointerId);
+
       if (this.tool === 'text') {
         this.callbacks.onTextRequested(x, y);
         return;
       }
 
       if (this.tool === 'pin' || this.tool === 'hand') {
-        this.callbacks.onBeforeMutate();
-        const annId = uid(this.tool);
-        this.step.annotations.push({
-          id: annId,
-          type: this.tool,
+        this.pendingTap = {
           x,
           y,
-          color:
-            this.tool === 'hand' && this.activeColor === '#f43f5e'
-              ? '#ffffff'
-              : this.activeColor,
-        });
-        void this.render();
-        this.callbacks.onAnnotationsChanged();
-        this.callbacks.onPinPlaced(x, y, annId);
+          clientX: e.clientX,
+          clientY: e.clientY,
+          pointerId: e.pointerId,
+        };
         return;
       }
 
@@ -276,6 +280,17 @@ export class StepCanvasController {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
+      if (this.pendingTap && this.pendingTap.pointerId === e.pointerId) {
+        if (
+          Math.hypot(
+            e.clientX - this.pendingTap.clientX,
+            e.clientY - this.pendingTap.clientY,
+          ) > 10
+        ) {
+          this.pendingTap = null;
+        }
+        return;
+      }
       if (!this.isDragging || !this.step) return;
       const { x, y } = this.getNormalizedCoords(e);
 
@@ -349,13 +364,41 @@ export class StepCanvasController {
     });
 
     const finishDrag = (e: PointerEvent) => {
-      if (!this.isDragging || !this.step) return;
-      this.isDragging = false;
       try {
         this.canvas.releasePointerCapture(e.pointerId);
       } catch {
         // ignore
       }
+
+      if (this.pendingTap && this.pendingTap.pointerId === e.pointerId) {
+        const tap = this.pendingTap;
+        this.pendingTap = null;
+        if (
+          e.type === 'pointerup' &&
+          this.step &&
+          (this.tool === 'pin' || this.tool === 'hand')
+        ) {
+          this.callbacks.onBeforeMutate();
+          const annId = uid(this.tool);
+          this.step.annotations.push({
+            id: annId,
+            type: this.tool,
+            x: tap.x,
+            y: tap.y,
+            color:
+              this.tool === 'hand' && this.activeColor === '#f43f5e'
+                ? '#ffffff'
+                : this.activeColor,
+          });
+          void this.render();
+          this.callbacks.onAnnotationsChanged();
+          this.callbacks.onPinPlaced(tap.x, tap.y, annId);
+        }
+        return;
+      }
+
+      if (!this.isDragging || !this.step) return;
+      this.isDragging = false;
 
       if (this.tool === 'select') {
         if (this.dragMutated) {

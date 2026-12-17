@@ -31,7 +31,7 @@ export class DocInlineEditorController {
   private editingStep: Step | null = null;
   private editingStepNumber = 1;
   private controller: StepCanvasController | null = null;
-  private tool: EditorTool = 'pin';
+  private tool: EditorTool = 'select';
   private color = '#f43f5e';
   private zoom = 1;
 
@@ -76,7 +76,7 @@ export class DocInlineEditorController {
     slotEl.classList.remove('cursor-pointer');
     slotEl.innerHTML = `
       <div class="doc-inline-viewport relative w-full max-h-[68vh] bg-slate-100 dark:bg-slate-950 overflow-auto p-1.5 sm:p-2 flex">
-        <canvas class="m-auto block rounded-lg shadow-sm touch-none shrink-0"></canvas>
+        <canvas class="m-auto block rounded-lg shadow-sm shrink-0"></canvas>
       </div>
     `;
 
@@ -148,6 +148,10 @@ export class DocInlineEditorController {
           this.syncCardTextDisplay(active);
           this.callbacks.onOcrCompleted(active, active.title, active.description);
         }
+        showToast(
+          text ? `OCR: «${text}»` : 'Pin colocado (sin texto detectado)',
+          text ? 'success' : 'info',
+        );
         this.callbacks.onChanged(active);
       },
       onPendingCropChanged: (crop: CropRect | null) => {
