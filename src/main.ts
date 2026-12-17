@@ -1659,8 +1659,13 @@ async function init(): Promise<void> {
           showToast(`Abierto: ${loaded.title}`, 'success');
         } else if (action === 'backup') {
           const target = pid === project.id ? project : await loadProject(pid);
-          exportProjectAsJson(target);
-          showToast(`Respaldo de "${target.title}" descargado`, 'success');
+          const res = await exportProjectAsJson(target);
+          showToast(
+            res.isNative
+              ? `Respaldo guardado en ${res.location}`
+              : `Respaldo de "${target.title}" descargado`,
+            'success',
+          );
         } else if (action === 'dup') {
           await saveProject(project);
           const dup = await duplicateProjectById(pid);
@@ -1699,8 +1704,13 @@ async function init(): Promise<void> {
   });
   document.getElementById('btn-export-json')?.addEventListener('click', async () => {
     await saveProject(project);
-    exportProjectAsJson(project);
-    showToast('Respaldo .stepsnap.json descargado', 'success');
+    const res = await exportProjectAsJson(project);
+    showToast(
+      res.isNative
+        ? `Respaldo guardado en ${res.location}`
+        : 'Respaldo .stepsnap.json descargado',
+      'success',
+    );
   });
   document.getElementById('file-import-json')?.addEventListener('change', async (e) => {
     const input = e.target as HTMLInputElement;
@@ -1720,26 +1730,109 @@ async function init(): Promise<void> {
     }
   });
 
-  // Exporters
-  document.getElementById('btn-export-pdf')?.addEventListener('click', async () => {
+  // Pre-export PDF Modal & Exporters
+  const pdfModal = document.getElementById('pdf-export-modal');
+  const pdfFilenameInput = document.getElementById('pdf-filename-input') as HTMLInputElement | null;
+  const pdfCoverChk = document.getElementById('pdf-opt-cover') as HTMLInputElement | null;
+  const pdfTocChk = document.getElementById('pdf-opt-toc') as HTMLInputElement | null;
+  const pdfLayoutSel = document.getElementById('pdf-opt-layout') as HTMLSelectElement | null;
+  const pdfDestHint = document.getElementById('pdf-destination-hint');
+  const pdfSaveBtn = document.getElementById('btn-pdf-save') as HTMLButtonElement | null;
+  const pdfShareBtn = document.getElementById('btn-pdf-share') as HTMLButtonElement | null;
+
+  const openPdfExportModal = () => {
+    if (project.steps.length === 0) {
+      showToast('Agrega al menos un paso antes de exportar el PDF.', 'error');
+      return;
+    }
+    if (pdfFilenameInput) {
+      pdfFilenameInput.value = (project.title || 'Manual-PasoFacil').trim();
+    }
+    if (pdfCoverChk) pdfCoverChk.checked = includeCoverInPdf;
+    if (pdfTocChk) pdfTocChk.checked = includeTocInPdf;
+    if (pdfLayoutSel) pdfLayoutSel.value = pdfLayoutMode;
+    if (pdfDestHint) {
+      pdfDestHint.textContent = isNativeAndroidApp()
+        ? 'Al guardar, se creará en: Descargas/GALB-PasoFacil/'
+        : 'Al guardar, se descargará en la carpeta de Descargas de tu navegador.';
+    }
+    pdfModal?.classList.remove('hidden');
+    pdfFilenameInput?.focus();
+    pdfFilenameInput?.select();
+  };
+
+  const closePdfExportModal = () => {
+    pdfModal?.classList.add('hidden');
+  };
+
+  const runPdfExport = async (action: 'save' | 'share') => {
+    if (pdfCoverChk) includeCoverInPdf = pdfCoverChk.checked;
+    if (pdfTocChk) includeTocInPdf = pdfTocChk.checked;
+    if (pdfLayoutSel) pdfLayoutMode = (pdfLayoutSel.value as PdfLayoutMode) || 'standard';
+
+    const chosenName = pdfFilenameInput?.value.trim() || project.title || 'Manual-PasoFacil';
+    if (pdfSaveBtn) pdfSaveBtn.disabled = true;
+    if (pdfShareBtn) pdfShareBtn.disabled = true;
+
     try {
-      showToast('Generando PDF...');
+      showToast(action === 'share' ? 'Preparando PDF para compartir...' : 'Generando PDF...');
       const { exportProjectToPdf } = await import('./exporter/pdfExporter');
-      await exportProjectToPdf(project, brand, {
+      const res = await exportProjectToPdf(project, brand, {
         includeCover: includeCoverInPdf,
         includeToc: includeTocInPdf,
         layoutMode: pdfLayoutMode,
+        filename: chosenName,
+        action,
       });
-      showToast('PDF descargado correctamente', 'success');
+      closePdfExportModal();
+      if (action === 'share') {
+        if (res.mode === 'download') {
+          showToast(
+            `Compartir no disponible en este navegador; PDF "${res.filename}" descargado.`,
+            'info',
+          );
+        } else {
+          showToast(`Listo para compartir "${res.filename}"`, 'success');
+        }
+      } else if (res.isNative) {
+        showToast(`PDF guardado en ${res.location}`, 'success');
+      } else {
+        showToast(`PDF "${res.filename}" descargado`, 'success');
+      }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Error al exportar PDF', 'error');
+      const isCancelled =
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { name?: string }).name === 'AbortError';
+      if (!isCancelled) {
+        showToast(err instanceof Error ? err.message : 'Error al exportar PDF', 'error');
+      }
+    } finally {
+      if (pdfSaveBtn) pdfSaveBtn.disabled = false;
+      if (pdfShareBtn) pdfShareBtn.disabled = false;
+    }
+  };
+
+  document.getElementById('btn-export-pdf')?.addEventListener('click', openPdfExportModal);
+  document.getElementById('btn-close-pdf-modal')?.addEventListener('click', closePdfExportModal);
+  pdfSaveBtn?.addEventListener('click', () => void runPdfExport('save'));
+  pdfShareBtn?.addEventListener('click', () => void runPdfExport('share'));
+  pdfFilenameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void runPdfExport('save');
+    } else if (e.key === 'Escape') {
+      closePdfExportModal();
     }
   });
 
   document.getElementById('btn-export-html')?.addEventListener('click', async () => {
     try {
-      await exportProjectToHtml(project, brand);
-      showToast('HTML exportado correctamente', 'success');
+      const res = await exportProjectToHtml(project, brand);
+      showToast(
+        res.isNative ? `HTML guardado en ${res.location}` : 'HTML exportado correctamente',
+        'success',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error al exportar HTML', 'error');
     }
@@ -1747,8 +1840,13 @@ async function init(): Promise<void> {
 
   document.getElementById('btn-export-md')?.addEventListener('click', async () => {
     try {
-      await exportProjectToMarkdown(project, brand);
-      showToast('Markdown exportado correctamente', 'success');
+      const res = await exportProjectToMarkdown(project, brand);
+      showToast(
+        res.isNative
+          ? `Markdown guardado en ${res.location}`
+          : 'Markdown exportado correctamente',
+        'success',
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error al exportar Markdown', 'error');
     }

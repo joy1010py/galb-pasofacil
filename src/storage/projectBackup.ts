@@ -1,10 +1,11 @@
+import { saveOrDownloadFile, type SaveFileResult } from '../exporter/nativeFileExport';
 import { uid } from '../utils/image';
 import type { Project, Step, StepKind } from '../types';
 
 /**
  * Exports an editable project backup as a `.stepsnap.json` file.
  */
-export function exportProjectAsJson(project: Project): void {
+export async function exportProjectAsJson(project: Project): Promise<SaveFileResult> {
   const slug =
     (project.title || 'manual')
       .toLowerCase()
@@ -14,12 +15,7 @@ export function exportProjectAsJson(project: Project): void {
   const blob = new Blob([JSON.stringify(project, null, 2)], {
     type: 'application/json;charset=utf-8',
   });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${slug}.stepsnap.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return saveOrDownloadFile(blob, `${slug}.stepsnap.json`, 'application/json');
 }
 
 /**

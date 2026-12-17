@@ -1,5 +1,11 @@
 import { jsPDF } from 'jspdf';
+import { isNativeAndroidApp } from '../capture/nativeAndroidCapture';
 import { exportStepAsJpeg } from '../editor/canvasRenderer';
+import {
+  sanitizeExportFilename,
+  saveOrDownloadFile,
+  shareOrDownloadFile,
+} from './nativeFileExport';
 import {
   countActionSteps,
   estimateReadingTime,
@@ -14,7 +20,16 @@ export interface PdfExportOptions {
   includeCover: boolean;
   includeToc?: boolean;
   layoutMode?: PdfLayoutMode;
+  filename?: string;
+  action?: 'save' | 'share';
   onProgress?: (current: number, total: number) => void;
+}
+
+export interface PdfExportResult {
+  filename: string;
+  location: string;
+  mode: 'save' | 'native_share' | 'web_share' | 'download';
+  isNative: boolean;
 }
 
 async function getLogoMetrics(
@@ -43,7 +58,7 @@ export async function exportProjectToPdf(
   project: Project,
   brand: BrandConfig,
   options: PdfExportOptions,
-): Promise<void> {
+): Promise<PdfExportResult> {
   if (project.steps.length === 0) {
     throw new Error('Agrega al menos un paso antes de exportar el PDF.');
   }
@@ -377,9 +392,33 @@ export async function exportProjectToPdf(
     });
   }
 
-  const safeName = (project.title || 'manual-pasofacil')
-    .toLowerCase()
-    .replace(/[^a-z0-9áéíóúñ]+/gi, '-')
-    .replace(/^-|-$/g, '');
-  doc.save(`${safeName || 'manual'}.pdf`);
+  const finalName = sanitizeExportFilename(
+    options.filename || project.title || 'manual-pasofacil',
+    'manual-pasofacil',
+    'pdf',
+  );
+  const blob = doc.output('blob');
+
+  if (options.action === 'share') {
+    const res = await shareOrDownloadFile(
+      blob,
+      finalName,
+      'application/pdf',
+      project.title || finalName,
+    );
+    return {
+      filename: res.filename,
+      location: res.location,
+      mode: res.mode,
+      isNative: isNativeAndroidApp(),
+    };
+  }
+
+  const saved = await saveOrDownloadFile(blob, finalName, 'application/pdf');
+  return {
+    filename: saved.filename,
+    location: saved.location,
+    mode: 'save',
+    isNative: saved.isNative,
+  };
 }

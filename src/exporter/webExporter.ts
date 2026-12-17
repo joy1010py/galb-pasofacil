@@ -1,4 +1,5 @@
 import { exportStepAsJpeg } from '../editor/canvasRenderer';
+import { saveOrDownloadFile, type SaveFileResult } from './nativeFileExport';
 import type { BrandConfig, Project } from '../types';
 import {
   countActionSteps,
@@ -10,15 +11,6 @@ import {
   hexToRgb,
   normalizeAccentColor,
 } from '../utils/documentMeta';
-
-function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function slugify(text: string): string {
   return (
@@ -32,7 +24,7 @@ function slugify(text: string): string {
 export async function exportProjectToHtml(
   project: Project,
   brand: BrandConfig,
-): Promise<void> {
+): Promise<SaveFileResult> {
   if (project.steps.length === 0) {
     throw new Error('Agrega al menos un paso antes de exportar.');
   }
@@ -169,13 +161,17 @@ export async function exportProjectToHtml(
 </body>
 </html>`;
 
-  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${slugify(project.title)}.html`);
+  return saveOrDownloadFile(
+    new Blob([html], { type: 'text/html;charset=utf-8' }),
+    `${slugify(project.title)}.html`,
+    'text/html',
+  );
 }
 
 export async function exportProjectToMarkdown(
   project: Project,
   brand: BrandConfig,
-): Promise<void> {
+): Promise<SaveFileResult> {
   if (project.steps.length === 0) {
     throw new Error('Agrega al menos un paso antes de exportar.');
   }
@@ -219,8 +215,9 @@ export async function exportProjectToMarkdown(
     lines.push('---', `*Soporte: ${brand.supportContact}*`);
   }
 
-  downloadBlob(
+  return saveOrDownloadFile(
     new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }),
     `${slugify(project.title)}.md`,
+    'text/markdown',
   );
 }
